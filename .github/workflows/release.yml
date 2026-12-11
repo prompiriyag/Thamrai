@@ -1,0 +1,47 @@
+name: Build installer
+
+# Pushing a version tag such as v0.1.0 builds the Windows installer and attaches it to a draft
+# release. A draft is visible only to people who can edit the repository: download it from there,
+# test it, then publish it by hand. The Releases page is the only place the installer appears.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write # needed to create the draft release
+    steps:
+      # Each action is pinned to a commit, so it cannot change without an edit here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch
+        with:
+          toolchain: 1.100.1
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # provided by GitHub for this run; no secret to set up
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Thamrai ${{ github.ref_name }}
+          releaseBody: |
+            Windows installer: download the `-setup.exe` file below and run it.
+
+            The installer is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+          releaseDraft: true
+          uploadUpdaterJson: false
+          uploadUpdaterSignatures: false
+          uploadWorkflowArtifacts: false # no copies on the Actions page; Releases only
